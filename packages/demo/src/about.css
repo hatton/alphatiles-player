@@ -43,3 +43,9 @@
   .arch-hline { width: 3px; height: 40px; margin: 0 0 9px; }
   .arch-hline::after { top: 100%; left: 50%; transform: translateX(-50%); border: 8px solid transparent; border-top: 10px solid var(--line); border-bottom: 0; }
 }
+
+.about-table { border-collapse: collapse; width: 100%; margin-top: 14px; background: var(--card); border-radius: 14px; overflow: hidden; font-size: 0.95rem; }
+.about-table th, .about-table td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid #e6dffa; }
+.about-table thead th { background: #efe8ff; }
+.about-table tbody th { width: 22%; }
+.about-table tr:last-child th, .about-table tr:last-child td { border-bottom: 0; }
