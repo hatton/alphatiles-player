@@ -1,0 +1,110 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: #fff;
+  overflow: hidden;
+}
+
+/* The phone-shaped column that the player draws in. Games size things in cqw/cqh of .at-game. */
+.at-stage {
+  --at-font: var(--at-pack-font, sans-serif), sans-serif;
+  font-family: var(--at-font);
+  height: 100%;
+  width: min(100vw, 62.5vh);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+  user-select: none;
+}
+
+.at-top-row,
+.at-bottom-row {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  padding: 1.5cqw;
+}
+
+.at-top-row {
+  height: 9cqh;
+  box-sizing: border-box;
+}
+
+.at-box {
+  min-width: 10cqw;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: min(6cqw, 4cqh);
+  font-family: sans-serif;
+  padding: 0 1cqw;
+  box-sizing: border-box;
+}
+
+.at-level {
+  background: #ffd700;
+  color: #000;
+}
+
+.at-trackers {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 0.5cqw;
+  height: 100%;
+}
+
+.at-trackers img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+
+.at-game {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  position: relative;
+}
+
+.at-bottom-row {
+  height: 11cqh;
+  box-sizing: border-box;
+  justify-content: space-between;
+}
+
+.at-icon {
+  height: 100%;
+  aspect-ratio: 1;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.at-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.at-icon:disabled {
+  cursor: default;
+}
+
+.at-message {
+  padding: 8cqw;
+  font-size: 5cqw;
+  text-align: center;
+  font-family: sans-serif;
+}
+
+.at-error {
+  color: #b00020;
+}

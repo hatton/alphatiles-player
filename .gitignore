@@ -1,0 +1,8 @@
+node_modules
+dist
+language-assets
+bundles
+*.log
+test-results
+playwright-report
+site

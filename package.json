@@ -1,0 +1,17 @@
+{
+  "name": "alphatiles-player-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup-packs": "node scripts/setup-packs.mjs",
+    "build": "pnpm -C packages/player build",
+    "demo": "pnpm -C packages/player build && pnpm -C packages/demo dev",
+    "build-site": "node scripts/build-site.mjs",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "fflate": "^0.8.4",
+    "sharp": "^0.35.6"
+  }
+}

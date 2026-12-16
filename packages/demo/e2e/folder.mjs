@@ -1,0 +1,14 @@
+import { chromium } from "@playwright/test";
+const out = process.argv[2];
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+page.on("pageerror", (e) => console.log("pageerror", e.message));
+await page.goto("http://localhost:5190");
+await page.locator('input[type=file]').setInputFiles("D:/alphatiles-player/language-assets/tpxTeocuitlapa");
+await page.waitForSelector(".avatar-grid, .door-grid, .error", { timeout: 60000 });
+console.log("error:", await page.locator(".error").allInnerTexts());
+await page.getByRole("button", { name: /Choose/ }).first().click();
+await page.locator(".door-grid").waitFor();
+console.log("doors:", await page.locator(".door").count(), "id title:", await page.locator("h2").innerText());
+await page.screenshot({ path: `${out}/9-folder-doors.png` });
+await browser.close();

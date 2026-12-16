@@ -1,0 +1,101 @@
+.colombia {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5cqh;
+  padding: 0.5cqh 3cqw 1cqh;
+  box-sizing: border-box;
+}
+
+.colombia-image {
+  flex: 1;
+  min-height: 0;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+}
+
+.colombia-image img {
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.colombia-word-row {
+  display: flex;
+  gap: 2cqw;
+  height: 9cqh;
+  flex: none;
+}
+
+.colombia-word {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--at-font);
+  font-size: min(9cqw, 6cqh);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.colombia-delete,
+.colombia-arrow {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.colombia-delete {
+  width: 18cqw;
+}
+
+.colombia-delete img,
+.colombia-arrow img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.colombia-delete:disabled,
+.colombia-arrow:disabled {
+  cursor: default;
+}
+
+.colombia-mirror {
+  transform: scaleX(-1);
+}
+
+.colombia-keys {
+  flex: none;
+  display: grid;
+  gap: 1.2cqw;
+}
+
+.colombia-tiles .colombia-keys {
+  grid-template-columns: repeat(7, 1fr);
+  grid-auto-rows: 7.5cqh;
+}
+
+.colombia-syllables .colombia-keys {
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 6.5cqh;
+}
+
+.colombia-key {
+  border: none;
+  color: #fff;
+  font-family: var(--at-font);
+  font-size: min(6.5cqw, 4.5cqh);
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.colombia-key:disabled {
+  cursor: default;
+}
