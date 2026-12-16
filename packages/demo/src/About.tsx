@@ -78,14 +78,8 @@ export function AboutScreen(props: { home: ReactNode }) {
 
       <h2>Where the game code is</h2>
       <p>
-        Nothing in this prototype converts Java, and a language folder has never contained Java.
-        In the Android project, each game is a Java file (Thailand.java, Brazil.java and so on) in
-        the Alpha Tiles code repository, which is the same for every language. Building an app
-        compiles that Java together with one language's folder.
-      </p>
-      <p>
-        For this prototype, each of the six games was rewritten once in TypeScript, with the Java
-        file as the specification of what the game does. That TypeScript is part of the player. It
+        For this prototype, each of the six games was rewritten once in TypeScript, with the
+        Android app's Java file for that game as the specification of what the game does. That TypeScript is part of the player. It
         reaches a phone or a computer as part of the player's web page, in the same way that the
         Java reaches a phone as part of the Android app. The converter in the diagram handles only
         the language folder.
@@ -178,8 +172,8 @@ export function AboutScreen(props: { home: ReactNode }) {
       <h2>What it does not show yet</h2>
       <ul className="about-list">
         <li>
-          Nobody has yet played it side by side with the Android app. The rules were ported from
-          the Java source, so differences in look, timing and details are to be expected.
+          The prototype was built from the Java source alone, without running the Android app
+          beside it, so differences in look, timing and details are to be expected.
         </li>
         <li>The other 11 games, the celebration after 12 trackers, and right-to-left layouts.</li>
         <li>The About, Share and Resources screens of the Android app.</li>

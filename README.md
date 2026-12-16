@@ -14,8 +14,9 @@ profiles and the saved points.
 
 ## Status
 
-This is a prototype, built in one session by AI agents porting from the Java source. Nobody has
-yet compared it side by side with the Android app.
+This is a prototype, built in one session by AI agents porting from the Java source. It was built
+without running the Android app beside it, so differences in look, timing and details are to be
+expected.
 
 - Six of the 17 games are ported: Thailand, Brazil, Colombia, Peru, Mexico and China, at every
   challenge level that the two sample languages use, in tile mode and syllable mode.
