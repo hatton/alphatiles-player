@@ -76,6 +76,12 @@ The game rules are ported from the Java source of https://github.com/AlphaTiles/
 the UI images and sounds under `packages/player/src/assets`, `packages/player/src/games/*/` and
 `packages/demo/public/ui` are copied from it. That repo is under the MIT license.
 
+## License
+
+MIT; see `LICENSE`. It keeps the copyright notice of the Alpha Tiles repo, because this repo
+contains work derived from it. The sample language packs are not part of this repo and are not
+covered by this license.
+
 ## The language bundle (`<id>.alphatiles`)
 
 A bundle is a zip file that holds data and assets and no code:

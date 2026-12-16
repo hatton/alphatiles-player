@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { convertAndroidPack } from "alphatiles-player/converter";
 import { AboutScreen } from "./About";
 import { loadPack, type LoadedPack } from "./lib/pack";
@@ -10,6 +10,7 @@ import {
   pageCount,
   type Door,
 } from "./lib/doors";
+import { formatRoute, pageOfDoor, parseRoute, type Route } from "./lib/routes";
 import { buildPlayerUrl, parsePlayerMessage } from "./lib/playerUrl";
 import {
   PLAYER_COUNT,
@@ -30,96 +31,176 @@ interface IndexEntry {
   gameName: string;
 }
 
-type Screen = "languages" | "players" | "doors" | "game" | "about";
+const NavContext = createContext<(to: Route, replace?: boolean) => void>(() => {});
 
-export function App() {
-  const [screen, setScreen] = useState<Screen>(location.hash === "#about" ? "about" : "languages");
-  const [pack, setPack] = useState<LoadedPack | null>(null);
-  const [player, setPlayer] = useState<number | null>(null);
-  const [door, setDoor] = useState<Door | null>(null);
-  const [version, setVersion] = useState(0);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const openBundle = useCallback(async (id: string, url: string) => {
-    setBusy(true);
-    setLoadError(null);
-    try {
-      const loaded = await loadPack(id, url);
-      setPack((old) => {
-        old?.dispose();
-        return loaded;
-      });
-      setPlayer(getActivePlayer(localStorage, id));
-      setScreen(getActivePlayer(localStorage, id) ? "doors" : "players");
-    } catch (e) {
-      setLoadError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-
-  const fontStyle = pack?.fontFamily ? { ["--pack-font" as string]: `"${pack.fontFamily}"` } : undefined;
-
+function Link(props: { to: Route; className?: string; children: ReactNode; disabled?: boolean }) {
+  const navigate = useContext(NavContext);
   return (
-    <div className="app" style={fontStyle}>
-      {screen === "languages" && <LanguageScreen onOpen={openBundle} busy={busy} error={loadError} onAbout={() => setScreen("about")} />}
-      {screen === "about" && <AboutScreen onBack={() => { history.replaceState(null, "", location.pathname); setScreen("languages"); }} />}
-      {pack && screen === "players" && (
-        <PlayerScreen
-          pack={pack}
-          onChoose={(n) => {
-            setActivePlayer(localStorage, pack.id, n);
-            setPlayer(n);
-            setScreen("doors");
-          }}
-          onBack={() => setScreen("languages")}
-        />
-      )}
-      {pack && player && screen === "doors" && (
-        <DoorsScreen
-          pack={pack}
-          player={player}
-          version={version}
-          onOpenDoor={(d) => {
-            setDoor(d);
-            setScreen("game");
-          }}
-          onPlayers={() => setScreen("players")}
-          onLanguages={() => setScreen("languages")}
-        />
-      )}
-      {pack && player && door && screen === "game" && (
-        <GameScreen
-          pack={pack}
-          player={player}
-          door={door}
-          onExit={() => {
-            setVersion((v) => v + 1);
-            setScreen("doors");
-          }}
-        />
-      )}
-    </div>
+    <a
+      href={formatRoute(props.to)}
+      className={props.className}
+      aria-disabled={props.disabled || undefined}
+      onClick={(e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (!props.disabled) navigate(props.to);
+      }}
+    >
+      {props.children}
+    </a>
   );
 }
 
-function LanguageScreen(props: {
-  onOpen: (id: string, url: string) => void;
-  busy: boolean;
-  onAbout: () => void;
-  error: string | null;
-}) {
+export function HomeLink() {
+  return (
+    <Link to={{ screen: "languages" }} className="home-link">
+      <img src="/ui/zz_alphatileslogo.png" alt="" />
+      Home
+    </Link>
+  );
+}
+
+function currentRoute(): Route {
+  return parseRoute(location.pathname, location.search);
+}
+
+export function App() {
+  const [route, setRoute] = useState<Route>(currentRoute);
   const [index, setIndex] = useState<IndexEntry[] | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
-  const [converting, setConverting] = useState(false);
-  const [folderError, setFolderError] = useState<string | null>(null);
+  const [pack, setPack] = useState<LoadedPack | null>(null);
+  const [packError, setPackError] = useState<string | null>(null);
+  const [, setVersion] = useState(0);
+  const folderBundles = useRef(new Map<string, string>());
+
+  const navigate = useCallback((to: Route, replace = false) => {
+    const url = formatRoute(to);
+    if (replace) history.replaceState(null, "", url);
+    else if (url !== location.pathname + location.search) history.pushState(null, "", url);
+    setRoute(to);
+    window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => setRoute(currentRoute());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   useEffect(() => {
     fetch("/bundles/index.json")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`bundles/index.json: ${r.status}`))))
       .then(setIndex, (e) => setIndexError(String(e.message ?? e)));
   }, []);
+
+  const wantedPackId = "packId" in route ? route.packId : null;
+  const loadedPackId = pack?.id ?? null;
+
+  useEffect(() => {
+    if (!wantedPackId || wantedPackId === loadedPackId) return;
+    const folderUrl = folderBundles.current.get(wantedPackId);
+    if (!folderUrl && !index) {
+      if (indexError) setPackError(`Could not load the language list (${indexError}).`);
+      return;
+    }
+    const entry = index?.find((e) => e.id === wantedPackId);
+    const url = folderUrl ?? (entry ? `/bundles/${entry.file}` : null);
+    if (!url) {
+      setPackError(
+        `There is no language "${wantedPackId}" here. A language that was opened from a folder has to be opened again after the page reloads.`,
+      );
+      return;
+    }
+    let cancelled = false;
+    setPackError(null);
+    loadPack(wantedPackId, url).then(
+      (loaded) => {
+        if (cancelled) return loaded.dispose();
+        setPack((old) => {
+          old?.dispose();
+          return loaded;
+        });
+      },
+      (e) => !cancelled && setPackError(e instanceof Error ? e.message : String(e)),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [wantedPackId, loadedPackId, index, indexError]);
+
+  const ready = pack && pack.id === wantedPackId ? pack : null;
+  const player = ready ? getActivePlayer(localStorage, ready.id) : null;
+  const needsPlayer = route.screen === "doors" || route.screen === "game";
+
+  useEffect(() => {
+    if (ready && needsPlayer && !player) navigate({ screen: "players", packId: ready.id }, true);
+  }, [ready, needsPlayer, player, navigate]);
+
+  function openFolderBundle(id: string, url: string) {
+    folderBundles.current.set(id, url);
+    if (pack?.id === id) {
+      pack.dispose();
+      setPack(null);
+    }
+    navigate({ screen: "doors", packId: id, page: 0 });
+  }
+
+  const fontStyle = ready?.fontFamily ? { ["--pack-font" as string]: `"${ready.fontFamily}"` } : undefined;
+  const door = ready && route.screen === "game" ? ready.doors.find((d) => d.number === route.door) : undefined;
+
+  return (
+    <NavContext.Provider value={navigate}>
+      <div className="app" style={fontStyle}>
+        {route.screen === "languages" && <LanguageScreen index={index} indexError={indexError} onOpenFolder={openFolderBundle} />}
+        {route.screen === "about" && <AboutScreen home={<HomeLink />} />}
+        {wantedPackId && !ready && (
+          <main className="screen">
+            <header className="topbar"><HomeLink /></header>
+            {packError ? <p className="error">{packError}</p> : <p className="lead center">Opening the language...</p>}
+          </main>
+        )}
+        {ready && route.screen === "players" && (
+          <PlayerScreen
+            pack={ready}
+            onChoose={(n) => {
+              setActivePlayer(localStorage, ready.id, n);
+              navigate({ screen: "doors", packId: ready.id, page: 0 });
+            }}
+          />
+        )}
+        {ready && player && route.screen === "doors" && <DoorsScreen pack={ready} player={player} page={route.page} />}
+        {ready && player && route.screen === "game" && door && (
+          <GameScreen
+            key={door.number}
+            pack={ready}
+            player={player}
+            door={door}
+            onExit={() => {
+              setVersion((v) => v + 1);
+              navigate({ screen: "doors", packId: ready.id, page: pageOfDoor(door.number) });
+            }}
+          />
+        )}
+        {ready && player && route.screen === "game" && !door && (
+          <main className="screen">
+            <header className="topbar"><HomeLink /></header>
+            <p className="error">This language has no game number {route.door}.</p>
+            <p><Link to={{ screen: "doors", packId: ready.id, page: 0 }} className="button">Go to the games</Link></p>
+          </main>
+        )}
+      </div>
+    </NavContext.Provider>
+  );
+}
+
+function LanguageScreen(props: {
+  index: IndexEntry[] | null;
+  indexError: string | null;
+  onOpenFolder: (id: string, url: string) => void;
+}) {
+  const { index, indexError } = props;
+  const [converting, setConverting] = useState(false);
+  const [folderError, setFolderError] = useState<string | null>(null);
 
   async function onFolder(list: FileList | null) {
     if (!list || list.length === 0) return;
@@ -141,7 +222,7 @@ function LanguageScreen(props: {
       }
       const zip = convertAndroidPack(files, { id: folderName });
       const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: "application/zip" }));
-      props.onOpen(folderName, url);
+      props.onOpenFolder(folderName, url);
     } catch (e) {
       setFolderError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -156,10 +237,10 @@ function LanguageScreen(props: {
       <p className="lead">Choose a language</p>
       <div className="lang-list">
         {index?.map((e) => (
-          <button key={e.id} className="lang-card" disabled={props.busy} onClick={() => props.onOpen(e.id, `/bundles/${e.file}`)}>
+          <Link key={e.id} className="lang-card" to={{ screen: "doors", packId: e.id, page: 0 }}>
             <span className="lang-name">{e.name}</span>
             <span className="lang-game">{e.gameName}</span>
-          </button>
+          </Link>
         ))}
         {!index && !indexError && <p className="muted">Loading languages...</p>}
       </div>
@@ -173,16 +254,15 @@ function LanguageScreen(props: {
           onChange={(e) => onFolder(e.target.files)}
         />
       </label>
-      {(props.error || folderError) && <p className="error">{props.error ?? folderError}</p>}
-      {props.busy && <p className="muted">Opening...</p>}
+      {folderError && <p className="error">{folderError}</p>}
       <p>
-        <button className="button secondary" onClick={props.onAbout}>About this prototype</button>
+        <Link className="button secondary" to={{ screen: "about" }}>About this prototype</Link>
       </p>
     </main>
   );
 }
 
-function PlayerScreen(props: { pack: LoadedPack; onChoose: (n: number) => void; onBack: () => void }) {
+function PlayerScreen(props: { pack: LoadedPack; onChoose: (n: number) => void }) {
   const { pack } = props;
   const [, refresh] = useState(0);
   const [editing, setEditing] = useState<number | null>(null);
@@ -192,7 +272,7 @@ function PlayerScreen(props: { pack: LoadedPack; onChoose: (n: number) => void; 
   return (
     <main className="screen">
       <header className="topbar">
-        <button className="button secondary" onClick={props.onBack}>Languages</button>
+        <HomeLink />
         <h2 className="pack-text">{pack.gameName}</h2>
       </header>
       <p className="lead center">Who is playing?</p>
@@ -230,14 +310,13 @@ function PlayerScreen(props: { pack: LoadedPack; onChoose: (n: number) => void; 
 function DoorsScreen(props: {
   pack: LoadedPack;
   player: number;
-  version: number;
-  onOpenDoor: (d: Door) => void;
-  onPlayers: () => void;
-  onLanguages: () => void;
+  page: number;
 }) {
   const { pack, player } = props;
-  const [page, setPage] = useState(0);
+  const navigate = useContext(NavContext);
   const pages = pageCount(pack.doors.length);
+  const page = Math.min(props.page, pages - 1);
+  const setPage = (p: number) => navigate({ screen: "doors", packId: pack.id, page: p });
   const name = getPlayerName(localStorage, pack.id, player, defaultPlayerName(pack.names, pack.nameWord, player));
   const points = getPoints(localStorage, pack.id, player);
   const visible = useMemo(() => doorsOnPage(pack.doors, page), [pack.doors, page]);
@@ -245,8 +324,8 @@ function DoorsScreen(props: {
   return (
     <main className="screen">
       <header className="topbar">
-        <button className="button secondary" onClick={props.onLanguages}>Languages</button>
-        <button className="active-player" onClick={props.onPlayers} aria-label="Change player">
+        <HomeLink />
+        <button className="active-player" onClick={() => navigate({ screen: "players", packId: pack.id })} aria-label="Change player">
           {pack.avatarUrls[player - 1] && <img src={pack.avatarUrls[player - 1]} alt="" />}
           <span className="pack-text player-name">{name}</span>
         </button>
@@ -265,7 +344,7 @@ function DoorsScreen(props: {
               title={`${d.country}, level ${d.challengeLevel}${d.implemented ? "" : " (not yet in the web player)"}`}
               data-door={d.number}
               data-style={style}
-              onClick={() => props.onOpenDoor(d)}
+              onClick={() => navigate({ screen: "game", packId: pack.id, door: d.number })}
             >
               <span className="door-shape" />
               <span className="door-number">{d.number}</span>
@@ -324,7 +403,10 @@ function GameScreen(props: { pack: LoadedPack; player: number; door: Door; onExi
 
   return (
     <div className="game-screen">
-      <button className="button secondary game-back" onClick={props.onExit}>Games</button>
+      <nav className="game-back">
+        <button className="button secondary" onClick={props.onExit}>Games</button>
+        <HomeLink />
+      </nav>
       <div className="phone">
         <iframe ref={frame} title={`${door.country} game`} src={src} allow="autoplay" />
         {error && (

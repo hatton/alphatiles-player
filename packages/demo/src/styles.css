@@ -78,3 +78,9 @@ h2 { margin: 8px 0; font-size: 1.5rem; }
   .game-back { top: 8px; left: 8px; padding: 4px 12px; opacity: 0.85; }
 }
 .door.light:not(.mastery) .door-number { color: #2b2250; text-shadow: none; }
+
+a.button, a.lang-card { text-decoration: none; }
+a.button { display: inline-block; }
+.home-link { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px 6px 8px; border-radius: 999px; background: var(--card); color: var(--accent-dark); font-weight: 700; text-decoration: none; box-shadow: 0 3px 0 #d6cbf7; }
+.home-link img { width: 28px; height: 28px; object-fit: contain; }
+.game-back { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }

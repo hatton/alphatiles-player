@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
 import "./about.css";
 
-export function AboutScreen(props: { onBack: () => void }) {
+export function AboutScreen(props: { home: ReactNode }) {
   return (
     <main className="screen about">
       <div className="topbar">
-        <button className="button secondary" onClick={props.onBack}>Back</button>
+        {props.home}
       </div>
 
       <h1>About this prototype</h1>
