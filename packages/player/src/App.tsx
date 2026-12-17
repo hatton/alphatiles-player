@@ -50,7 +50,7 @@ export function App() {
   }, []);
 
   return (
-    <div className="at-stage">
+    <>
       {state.kind === "loading" && <div className="at-message">Loading…</div>}
       {state.kind === "error" && (
         <div className="at-message at-error" data-testid="error">
@@ -60,6 +60,6 @@ export function App() {
       {state.kind === "loaded" && game && (
         <GameShell key={game.key} bundle={state.bundle} lang={state.lang} params={game.params} Game={gamesByCountry[game.params.country]} />
       )}
-    </div>
+    </>
   );
 }

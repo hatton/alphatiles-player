@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useGame } from "../../shell/GameContext";
+import { ImageBox, TextBox, useStage } from "../../shell/Stage";
 import cardBack from "./cardBack.png";
 import {
-  COLUMNS,
   QUICK_VIEW_MS,
   cardCountForLevel,
   makeMemoryCards,
@@ -14,7 +14,6 @@ import {
   stripInstructionCharacters,
   type MemoryCard,
 } from "./mexicoLogic";
-import "./mexico.css";
 
 /** Mexico: memory game. Every word is a text card and a picture card; the player pairs them. */
 export default function Mexico() {
@@ -24,6 +23,7 @@ export default function Mexico() {
 
 function MexicoBoard() {
   const game = useGame();
+  const stage = useStage();
   const cardCount = cardCountForLevel(game.challengeLevel);
   const [cards, setCards] = useState<MemoryCard[]>(() => makeMemoryCards(game.chooseWord, cardCount) ?? []);
   const [inputLocked, setInputLocked] = useState(false);
@@ -70,42 +70,29 @@ function MexicoBoard() {
     }
   };
 
-  const rows = Math.ceil(cardCount / COLUMNS);
   return (
-    <div className="mexico">
-      <div className="mexico-grid" style={{ "--cols": COLUMNS, "--rows": rows } as React.CSSProperties} data-testid="memory-grid">
-        {cards.map((card, i) => {
-          const faceUp = card.state !== "UNSELECTED";
-          const paired = card.state === "PAIRED";
-          const word = game.lang.wordByLWC.get(card.wordInLWC);
+    <>
+      {cards.map((card, i) => {
+        const x = 0.01 + (i % 4) * (0.745 / 3);
+        const y = 0.08 + Math.floor(i / 4) * 0.168;
+        const box = stage.square(x, y, x + 0.235, y + 0.158);
+        const faceUp = card.state !== "UNSELECTED";
+        const paired = card.state === "PAIRED";
+        const word = game.lang.wordByLWC.get(card.wordInLWC);
+        const common = {
+          disabled: inputLocked || game.busy || faceUp,
+          onClick: () => flip(i),
+          "data-testid": "card",
+          "data-state": card.state,
+          "data-word": faceUp ? card.wordInLWC : undefined,
+          "data-kind": faceUp ? card.kind : undefined,
+        };
+        if (paired || (faceUp && card.kind === "TEXT")) {
           const text = stripInstructionCharacters(card.wordInLOP);
-          let content: React.ReactNode = null;
-          let style: React.CSSProperties = { backgroundImage: `url(${cardBack})` };
-          if (paired) {
-            style = { color: pairColor(game.colors, i) };
-            content = text;
-          } else if (faceUp && card.kind === "TEXT") {
-            style = {};
-            content = text;
-          } else if (faceUp && word) {
-            style = { backgroundImage: `url(${game.wordImageUrl(word)})` };
-          }
-          return (
-            <button
-              key={i}
-              className="mexico-card"
-              style={style}
-              onClick={() => flip(i)}
-              data-testid="card"
-              data-state={card.state}
-              data-word={faceUp ? card.wordInLWC : undefined}
-              data-kind={faceUp ? card.kind : undefined}
-            >
-              {content}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+          return <TextBox key={i} box={box} text={text} pad={3} style={{ color: paired ? pairColor(game.colors, cards.findIndex((c) => c.wordInLWC === card.wordInLWC)) : "#000" }} {...common} />;
+        }
+        return <ImageBox key={i} box={box} src={faceUp && word ? game.wordImageUrl(word) : cardBack} stretch {...common} />;
+      })}
+    </>
   );
 }

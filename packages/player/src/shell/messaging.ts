@@ -4,6 +4,7 @@ export type PlayerEvent =
   | { type: "answer"; correct: boolean }
   | { type: "progress"; points: number; trackerCount: number; pointsDelta: number }
   | { type: "trackersComplete"; trackerCount: number }
+  | { type: "nextGame"; gameNumber: number }
   | { type: "exit" }
   | { type: "error"; message: string };
 

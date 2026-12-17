@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  defaultPlayerName, getActivePlayer, getPlayerName, getPoints, getTrackerCount,
+  defaultPlayerName, getActivePlayer, getPlayerName, getDoorPoints, getTotalPoints, getTrackerCount,
   saveProgress, setActivePlayer, setPlayerName, type KeyValueStore,
 } from "./storage";
 
@@ -12,29 +12,39 @@ function memoryStore(): KeyValueStore {
 describe("progress storage", () => {
   it("starts at zero", () => {
     const s = memoryStore();
-    expect(getPoints(s, "eng", 1)).toBe(0);
+    expect(getTotalPoints(s, "eng", 1)).toBe(0);
+    expect(getDoorPoints(s, "eng", 1, 5)).toBe(0);
     expect(getTrackerCount(s, "eng", 1, 5)).toBe(0);
   });
-  it("keeps points per player and trackers per player and door", () => {
+  it("keeps points and trackers per player and door, and adds the points up per player", () => {
     const s = memoryStore();
     saveProgress(s, "eng", 1, 5, { points: 10, trackerCount: 3 });
     saveProgress(s, "eng", 1, 6, { points: 12, trackerCount: 1 });
     saveProgress(s, "eng", 2, 5, { points: 4, trackerCount: 9 });
-    expect(getPoints(s, "eng", 1)).toBe(12);
+    expect(getDoorPoints(s, "eng", 1, 5)).toBe(10);
+    expect(getDoorPoints(s, "eng", 1, 6)).toBe(12);
+    expect(getTotalPoints(s, "eng", 1)).toBe(22);
     expect(getTrackerCount(s, "eng", 1, 5)).toBe(3);
     expect(getTrackerCount(s, "eng", 1, 6)).toBe(1);
-    expect(getPoints(s, "eng", 2)).toBe(4);
+    expect(getTotalPoints(s, "eng", 2)).toBe(4);
     expect(getTrackerCount(s, "eng", 2, 5)).toBe(9);
+  });
+  it("counts the points of a game once when that game reports again", () => {
+    const s = memoryStore();
+    saveProgress(s, "eng", 1, 5, { points: 2, trackerCount: 1 });
+    saveProgress(s, "eng", 1, 5, { points: 4, trackerCount: 2 });
+    expect(getTotalPoints(s, "eng", 1)).toBe(4);
   });
   it("keeps languages apart", () => {
     const s = memoryStore();
     saveProgress(s, "eng", 1, 1, { points: 10, trackerCount: 2 });
-    expect(getPoints(s, "tpx", 1)).toBe(0);
+    expect(getTotalPoints(s, "tpx", 1)).toBe(0);
   });
   it("never stores negative or fractional values", () => {
     const s = memoryStore();
     saveProgress(s, "eng", 1, 1, { points: -5, trackerCount: 2.7 });
-    expect(getPoints(s, "eng", 1)).toBe(0);
+    expect(getTotalPoints(s, "eng", 1)).toBe(0);
+    expect(getDoorPoints(s, "eng", 1, 1)).toBe(0);
     expect(getTrackerCount(s, "eng", 1, 1)).toBe(2);
   });
 });

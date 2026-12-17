@@ -1,5 +1,6 @@
 import { unzipSync } from "fflate";
 import type { Tables } from "../model";
+import { readFontBox, type FontBox } from "./fontBox";
 
 export interface PackJson {
   formatVersion: number;
@@ -18,6 +19,8 @@ export interface Bundle {
   hasAudio(name: string): boolean;
   /** The CSS font-family that holds the pack's fonts, or "" when the pack has none. */
   fontFamily: string;
+  /** The glyph boxes of the pack's upright fonts, where they can be read. */
+  fontBoxes: { regular?: FontBox; bold?: FontBox };
 }
 
 const MIME: Record<string, string> = {
@@ -60,6 +63,7 @@ export async function loadBundle(url: string): Promise<Bundle> {
   };
 
   let fontFamily = "";
+  const fontBoxes: Bundle["fontBoxes"] = {};
   for (const [name, path] of Object.entries(pack.fonts ?? {})) {
     const bytes = files[path];
     if (!bytes) continue;
@@ -73,6 +77,7 @@ export async function loadBundle(url: string): Promise<Bundle> {
       await face.load();
       document.fonts.add(face);
       fontFamily = PACK_FONT_FAMILY;
+      if (!italic) fontBoxes[bold ? "bold" : "regular"] ??= readFontBox(bytes);
     } catch (e) {
       console.warn(`Could not load the font ${path}`, e);
     }
@@ -84,5 +89,6 @@ export async function loadBundle(url: string): Promise<Bundle> {
     audioUrl: (name) => urlForPath(pack.audio?.[name]),
     hasAudio: (name) => !!pack.audio?.[name] && !!files[pack.audio[name]],
     fontFamily,
+    fontBoxes,
   };
 }

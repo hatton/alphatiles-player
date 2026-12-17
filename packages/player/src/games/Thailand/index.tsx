@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { randomInt } from "../../model";
 import { useGame } from "../../shell/GameContext";
+import { ImageBox, TextBox, useStage } from "../../shell/Stage";
 import {
   choiceText,
   isCorrectChoice,
@@ -14,7 +15,6 @@ import {
 import clickForTileAudio from "./images/zz_click_for_tile_audio.png";
 import clickForWordAudio from "./images/zz_click_for_word_audio.png";
 import clickForSyllableAudio from "./images/zz_click_for_syllable_audio.png";
-import "./thailand.css";
 
 const CHOICE_GRAY = "#A9A9A9";
 
@@ -37,14 +37,9 @@ export default function Thailand() {
   return <ThailandRoundView key={game.roundNumber} level={level} recent={recent.current} />;
 }
 
-/** Font size in cqw that fits `text` on one line of a box `widthCqw` wide. */
-function fitText(text: string, widthCqw: number, maxCqw: number): string {
-  const chars = Math.max(1, [...text].length);
-  return `${Math.min(maxCqw, (widthCqw * 1.6) / chars)}cqw`;
-}
-
 function ThailandRoundView({ level, recent }: { level: ThailandLevel; recent: RecentRefs }) {
   const game = useGame();
+  const stage = useStage();
   const [round] = useState(() => makeThailandRound(game.lang, level, game.chooseWord, recent)!);
   const [refColor] = useState(() => game.colors[randomInt(Math.min(4, game.colors.length))] ?? "#9C27B0");
   const [chosen, setChosen] = useState<number | undefined>();
@@ -92,51 +87,48 @@ function ThailandRoundView({ level, recent }: { level: ThailandLevel; recent: Re
         ? { background: refColor, color: "#fff" }
         : undefined;
   const asRows = choiceType === "WORD_TEXT";
+  const refBox = asRows ? stage.square(0.01, 0.08, 0.99, 0.46) : stage.square(0.01, 0.1, 0.99, 0.42);
+  const choiceBox = (i: number) => {
+    if (asRows) return stage.box(0.01, 0.48 + i * 0.11, 0.99, 0.58 + i * 0.11);
+    const x = i % 2 === 0 ? 0.01 : 0.51;
+    const y = i < 2 ? 0.44 : 0.68;
+    return stage.square(x, y, x + 0.48, y + 0.22);
+  };
+  const reference = { disabled: game.busy, onClick: () => void playReference(), "data-testid": "reference" };
+  const refImage = refType === "WORD_IMAGE" && round.refWord ? game.wordImageUrl(round.refWord) : audioImage;
 
   return (
-    <div className={`thailand ${asRows ? "thailand-rows" : "thailand-grid"}`} data-ref-type={refType} data-choice-type={choiceType}>
-      <button
-        className="thailand-ref"
-        style={{ ...refStyle, fontSize: refText ? fitText(refText, 50, 30) : undefined }}
-        disabled={game.busy}
-        onClick={() => void playReference()}
-        data-testid="reference"
-      >
-        {refType === "WORD_IMAGE" && round.refWord ? (
-          <img src={game.wordImageUrl(round.refWord)} alt={round.refWord.wordInLWC} />
-        ) : audioImage ? (
-          <img src={audioImage} alt="" />
-        ) : (
-          refText
-        )}
-      </button>
-      <div className="thailand-choices">
-        {round.choices.map((choice, i) => {
-          const text = choiceText(round, choice);
-          const isImage = choiceType === "WORD_IMAGE" && choice.kind === "word";
-          const highlighted = won && i === chosen;
-          const style = isImage
-            ? won && !highlighted
-              ? { background: "#fff" }
-              : undefined
-            : highlighted
-              ? { background: refColor, color: "#fff" }
-              : { background: CHOICE_GRAY, color: "#000" };
-          return (
-            <button
-              key={i}
-              className="thailand-choice"
-              style={{ ...style, fontSize: text ? fitText(text, asRows ? 88 : 40, asRows ? 9 : 22) : undefined }}
-              disabled={game.busy || won}
-              onClick={() => choose(i)}
-              data-testid="choice"
-              data-correct={isCorrectChoice(game.lang, round, i)}
-            >
-              {isImage ? won && !highlighted ? null : <img src={game.wordImageUrl(choice.word)} alt={choice.word.wordInLWC} /> : text}
-            </button>
-          );
-        })}
-      </div>
+    <div data-ref-type={refType} data-choice-type={choiceType}>
+      {refImage ? (
+        <ImageBox box={refBox} src={refImage} alt={round.refWord?.wordInLWC} stretch {...reference} />
+      ) : (
+        <TextBox box={refBox} text={refText} min={asRows ? 15 : 5} max={150} style={refStyle} {...reference} />
+      )}
+      {round.choices.map((choice, i) => {
+        const text = choiceText(round, choice);
+        const isImage = choiceType === "WORD_IMAGE" && choice.kind === "word";
+        const highlighted = won && i === chosen;
+        const common = {
+          disabled: game.busy || won,
+          onClick: () => choose(i),
+          "data-testid": "choice",
+          "data-correct": isCorrectChoice(game.lang, round, i),
+        };
+        if (isImage) {
+          const src = won && !highlighted ? undefined : game.wordImageUrl(choice.word);
+          return <ImageBox key={i} box={choiceBox(i)} src={src} alt={choice.word.wordInLWC} stretch {...common} />;
+        }
+        return (
+          <TextBox
+            key={i}
+            box={choiceBox(i)}
+            text={text}
+            max={asRows ? 100 : 50}
+            style={highlighted ? { background: refColor, color: "#fff" } : { background: CHOICE_GRAY, color: "#000" }}
+            {...common}
+          />
+        );
+      })}
     </div>
   );
 }

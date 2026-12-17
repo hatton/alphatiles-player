@@ -1,18 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-type Event = { source: string; type: string; [k: string]: unknown };
-
-async function open(page: Page, query: string) {
-  await page.addInitScript(() => {
-    (window as unknown as { events: unknown[] }).events = [];
-    window.addEventListener("message", (e) => {
-      if (e.data?.source === "alphatiles-player") (window as unknown as { events: unknown[] }).events.push(e.data);
-    });
-  });
-  await page.goto(`/?${query}`);
-}
-
-const events = (page: Page) => page.evaluate(() => (window as unknown as { events: Event[] }).events);
+import { expect, test } from "@playwright/test";
+import { events, open } from "./helpers";
 
 test("Peru in English: shows a picture and four spellings, and scores the right one", async ({ page }, info) => {
   await open(page, "bundle=/bundles/engEnglish4.alphatiles&country=Peru&gameNumber=64&color=3");
@@ -58,7 +45,7 @@ test("Peru in Me'phaa uses the pack's font", async ({ page }, info) => {
 });
 
 test("a country with no port says so and still exits", async ({ page }) => {
-  await open(page, "bundle=/bundles/engEnglish4.alphatiles&country=Romania&gameNumber=1");
+  await open(page, "bundle=/bundles/engEnglish4.alphatiles&country=Atlantis&gameNumber=1");
   await expect(page.getByTestId("not-available")).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("home").click();
   await expect.poll(async () => (await events(page)).map((e) => e.type)).toContain("exit");

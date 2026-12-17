@@ -3,4 +3,13 @@ export { buildLanguageModel, findSetting, type Tables } from "./buildLanguageMod
 export { parseWordIntoTiles, parseWordIntoTilesPreliminary, isComplexScript } from "./parseWord";
 export { combineTilesToMakeWord, standardizedWordText } from "./combineTiles";
 export { chooseWord, stageLists, shuffle, randomInt, type Random, type StageLists } from "./chooseWord";
-export { parseWordIntoSyllables, returnRandomDistractorTile } from "./helpers";
+export {
+  exampleWordsForTile,
+  paginate,
+  parseWordIntoSyllables,
+  returnRandomDistractorTile,
+  stripInstructionCharacters,
+  tileTypeColor,
+  wordsWithTile,
+  type ExampleWords,
+} from "./helpers";

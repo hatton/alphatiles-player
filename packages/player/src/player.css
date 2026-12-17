@@ -7,88 +7,121 @@ body,
   overflow: hidden;
 }
 
-/* The phone-shaped column that the player draws in. Games size things in cqw/cqh of .at-game. */
+/* The phone-shaped column that the player draws in. Stage.tsx places everything on it. */
 .at-stage {
   --at-font: var(--at-pack-font, sans-serif), sans-serif;
   font-family: var(--at-font);
   height: 100%;
   width: min(100vw, 62.5vh);
   margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  container-type: size;
   user-select: none;
 }
 
-.at-top-row,
-.at-bottom-row {
-  display: flex;
-  align-items: center;
-  gap: 1cqw;
-  padding: 1.5cqw;
+/* A phone on its side, which Japan is played on. */
+.at-landscape {
+  width: min(100vw, 222vh);
+  height: min(100vh, 62.5vw);
+  background: #fafafa;
 }
 
-.at-top-row {
-  height: 9cqh;
-  box-sizing: border-box;
-}
-
-.at-box {
-  min-width: 10cqw;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: min(6cqw, 4cqh);
-  font-family: sans-serif;
-  padding: 0 1cqw;
-  box-sizing: border-box;
-}
-
-.at-level {
-  background: #ffd700;
-  color: #000;
-}
-
-.at-trackers {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: 0.5cqw;
-  height: 100%;
-}
-
-.at-trackers img {
+.at-screen {
+  position: relative;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  min-height: 0;
 }
 
-.at-game {
-  flex: 1;
-  min-height: 0;
-  container-type: size;
-  position: relative;
-}
-
-.at-bottom-row {
-  height: 11cqh;
+.at-text,
+.at-image {
+  border: none;
+  background: none;
+  margin: 0;
+  padding: 0;
   box-sizing: border-box;
-  justify-content: space-between;
+  cursor: pointer;
+}
+
+.at-text {
+  display: flex;
+  justify-content: center;
+  color: #000;
+  font-family: inherit;
+  white-space: pre;
+}
+
+div.at-text,
+.at-text:disabled,
+.at-image:disabled {
+  cursor: default;
+}
+
+.at-line {
+  flex: none;
+}
+
+.at-text > img {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  object-fit: contain;
+  box-sizing: border-box;
+}
+
+.at-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A Material button's shadow. */
+.at-raised {
+  box-shadow: 0 0.25cqw 0.5cqw rgb(0 0 0 / 35%);
+}
+
+.at-tracker {
+  object-fit: contain;
+  box-sizing: border-box;
+}
+
+/* Equal columns, as many as the game has buttons. */
+.at-bottom-row {
+  position: absolute;
+  inset: 93% 1% 1%;
+  display: flex;
+}
+
+.at-landscape .at-bottom-row {
+  inset: 89% 1% 1%;
+}
+
+.at-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+
+/* Holds the buttons that a game adds to the bottom row; takes no room itself. */
+.at-slot {
+  display: contents;
+}
+
+/* The advance arrow gives way to a button that a game puts in its column. */
+.at-slot:not(:empty) + .at-advance {
+  display: none;
 }
 
 .at-icon {
+  display: block;
+  width: 100%;
   height: 100%;
-  aspect-ratio: 1;
   border: none;
   background: none;
   padding: 0;
   cursor: pointer;
 }
 
-.at-icon img {
+.at-icon img,
+.at-tinted {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -98,13 +131,66 @@ body,
   cursor: default;
 }
 
+.at-mirror {
+  transform: scaleX(-1);
+}
+
 .at-message {
-  padding: 8cqw;
-  font-size: 5cqw;
+  padding: 32px;
+  font-size: 20px;
   text-align: center;
   font-family: sans-serif;
 }
 
 .at-error {
   color: #b00020;
+}
+
+/* Covers the whole stage, over the game and the bottom row. */
+.at-celebration {
+  position: absolute;
+  inset: 0;
+  background: #fafafa;
+}
+
+/*
+ * Buttons answer the pointer, which the Android app's do not. Only `scale` and `filter` change, so
+ * nothing moves around a button, its text keeps its size, and its own `transform` stands.
+ */
+.at-stage button {
+  transition: scale 100ms ease-out, filter 100ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .at-stage button:enabled:hover {
+    scale: 1.04;
+    filter: brightness(1.12);
+    z-index: 1;
+  }
+}
+
+.at-stage button[data-pressed],
+.at-stage button:enabled:active {
+  scale: 0.93;
+  filter: brightness(0.85);
+  transition-duration: 30ms;
+}
+
+.at-stage button:focus-visible {
+  /* The gap keeps the line apart from a black tile. */
+  outline: 3px solid #1a1a1a;
+  outline-offset: 2px;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .at-stage button:enabled:hover,
+  .at-stage button[data-pressed],
+  .at-stage button:enabled:active {
+    scale: none;
+    /* Black and white do not change with brightness alone. */
+    filter: brightness(0.9) opacity(0.8);
+  }
 }

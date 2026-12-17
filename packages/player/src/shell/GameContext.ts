@@ -26,7 +26,11 @@ export interface GameApi extends StageLists {
   wordImageUrl(word: Word): string;
   imageUrl(name: string): string | undefined;
 
-  /** All play* functions resolve when the sound has finished. While any plays, `busy` is true. */
+  /**
+   * All play* functions resolve when the sound has finished. While a word, tile, syllable or
+   * correct sound plays, `busy` is true. The incorrect sound and the final fanfare leave `busy`
+   * alone, so the player can answer again, or go on, before they end.
+   */
   playWord(word: Word): Promise<void>;
   playTile(tile: Tile): Promise<void>;
   playSyllable(syllable: Syllable): Promise<void>;
@@ -34,11 +38,14 @@ export interface GameApi extends StageLists {
   playCorrect(): Promise<void>;
   playIncorrect(): Promise<void>;
   playCorrectFinal(): Promise<void>;
-  /** The correct sound, then the word; with `playFinalSound`, then the final fanfare. */
+  /** The correct sound, then the word; resolves when the word has ended. With `playFinalSound`, the final fanfare follows. */
   playCorrectSoundThenWord(word: Word, playFinalSound?: boolean): Promise<void>;
   busy: boolean;
 
-  /** Adds points; when pointsIncrease > 0 also fills a tracker. Posts progress to the host. */
+  /**
+   * Adds points; when pointsIncrease > 0 also fills a tracker. Posts progress to the host. After
+   * every twelfth tracker the shell does what the pack's "After 12 checked trackers" setting says.
+   */
   updatePointsAndTrackers(pointsIncrease: number): void;
   /** Posts an `answer` event to the host. */
   reportAnswer(correct: boolean): void;
@@ -55,6 +62,9 @@ export interface GameApi extends StageLists {
   nextRound(): void;
   /** Posts `exit` to the host, as the home button does. */
   exit(): void;
+
+  /** Elements of the bottom row that BottomRow.tsx puts a game's own buttons in. */
+  bottomRowSlots: { start: HTMLElement | null; end: HTMLElement | null; advance: HTMLElement | null };
 }
 
 export const GameContext = createContext<GameApi | undefined>(undefined);

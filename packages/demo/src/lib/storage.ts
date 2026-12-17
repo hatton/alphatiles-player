@@ -12,14 +12,21 @@ function readInt(store: KeyValueStore, k: string): number {
   return Number.isNaN(n) ? 0 : n;
 }
 
-export function getPoints(store: KeyValueStore, lang: string, player: number): number {
+/** The player's points in all the games together. */
+export function getTotalPoints(store: KeyValueStore, lang: string, player: number): number {
   return readInt(store, key(lang, "player", player, "points"));
+}
+
+/** The player's points in one game, which is what that game shows. */
+export function getDoorPoints(store: KeyValueStore, lang: string, player: number, door: number): number {
+  return readInt(store, key(lang, "player", player, "door", door, "points"));
 }
 
 export function getTrackerCount(store: KeyValueStore, lang: string, player: number, door: number): number {
   return readInt(store, key(lang, "player", player, "door", door, "trackers"));
 }
 
+/** Saves a game's points and trackers, and adds the points it has gained to the player's total. */
 export function saveProgress(
   store: KeyValueStore,
   lang: string,
@@ -27,7 +34,10 @@ export function saveProgress(
   door: number,
   progress: { points: number; trackerCount: number },
 ): void {
-  store.setItem(key(lang, "player", player, "points"), String(Math.max(0, Math.floor(progress.points))));
+  const points = Math.max(0, Math.floor(progress.points));
+  const total = getTotalPoints(store, lang, player) + points - getDoorPoints(store, lang, player, door);
+  store.setItem(key(lang, "player", player, "points"), String(Math.max(0, total)));
+  store.setItem(key(lang, "player", player, "door", door, "points"), String(points));
   store.setItem(
     key(lang, "player", player, "door", door, "trackers"),
     String(Math.max(0, Math.floor(progress.trackerCount))),

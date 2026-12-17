@@ -30,6 +30,7 @@ export interface ProgressMessage {
 
 export type PlayerMessage =
   | ({ type: "progress" } & ProgressMessage)
+  | { type: "nextGame" }
   | { type: "exit" }
   | { type: "error"; message: string }
   | { type: "other" };
@@ -44,6 +45,7 @@ export function parsePlayerMessage(data: unknown): PlayerMessage | null {
     if (Number.isNaN(points) || Number.isNaN(trackerCount)) return null;
     return { type: "progress", points, trackerCount };
   }
+  if (m.type === "nextGame") return { type: "nextGame" };
   if (m.type === "exit") return { type: "exit" };
   if (m.type === "error") return { type: "error", message: String(m.message ?? "Unknown error") };
   return { type: "other" };

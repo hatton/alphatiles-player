@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLightColor, doorStyle, doorsOnPage, pageCount, parseColors, parseDoors } from "./doors";
+import { isLightColor, doorStyle, doorsOnPage, nextUnfinishedDoor, pageCount, parseColors, parseDoors } from "./doors";
 
 const colorsTable = [
   ["Game Color Number", "Color Name", "Hex Code"],
@@ -30,7 +30,8 @@ describe("parseDoors", () => {
     expect(doors[1]).toMatchObject({ challengeLevel: "2", syllableGame: "S", stage: "3" });
   });
   it("marks only the countries the web player implements", () => {
-    expect(doors.map((d) => d.implemented)).toEqual([false, true, true]);
+    const withUnknown = parseDoors([...gamesTable, ["5", "Atlantis", "1", "0", "a", "1999", "T", "-"]], colors);
+    expect(withUnknown.map((d) => [d.country, d.implemented])).toEqual([["Romania", true], ["Peru", true], ["Thailand", true], ["Atlantis", false]]);
   });
   it("copes with missing tables", () => {
     expect(parseDoors(undefined, [])).toEqual([]);
@@ -47,6 +48,20 @@ describe("doorStyle", () => {
     ["Sudan", 12, "inProcess"],
   ])("%s with %i trackers is %s", (country, trackers, expected) => {
     expect(doorStyle(country, trackers)).toBe(expected);
+  });
+});
+
+describe("nextUnfinishedDoor", () => {
+  const doors = parseDoors(gamesTable, []);
+  const next = (current: number, ...trackers: number[]) => nextUnfinishedDoor(doors, current, (d) => trackers[d.number - 1])?.number;
+  it("is the door after the current one", () => {
+    expect(next(1, 12, 3, 0)).toBe(2);
+  });
+  it("passes over doors with twelve trackers, and goes around", () => {
+    expect(next(2, 0, 12, 12)).toBe(1);
+  });
+  it("is undefined when every door has twelve", () => {
+    expect(next(2, 12, 12, 24)).toBeUndefined();
   });
 });
 

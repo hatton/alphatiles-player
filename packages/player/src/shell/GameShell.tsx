@@ -11,6 +11,10 @@ import {
 } from "../model";
 import { AudioSequencer } from "./audio";
 import { GameContext, type GameApi } from "./GameContext";
+import { Celebration } from "./Celebration";
+import { usePressFeedback } from "./pressFeedback";
+import { StageProvider, TextBox, useStage } from "./Stage";
+import { afterTrackerFilled } from "./twelveTrackers";
 import { postToHost, type GameParams } from "./messaging";
 import completeImg from "../assets/ui/zz_complete.png";
 import incompleteImg from "../assets/ui/zz_incomplete.png";
@@ -31,6 +35,13 @@ interface Props {
   Game: ComponentType | undefined;
 }
 
+/** Games that teach without scoring. The shell gives them no top row and no advance arrow. */
+const UNSCORED_GAMES = ["Romania", "Sudan", "Malaysia", "Iraq"];
+
+/** The app keeps its buttons locked for this long after a word, tile or syllable, and after the correct sound. */
+const CLIP_PAUSE_MS = 100;
+const CORRECT_SOUND_PAUSE_MS = 200;
+
 /** GameActivity.updatePointsAndTrackers: the challenge level that the chrome shows. */
 export function displayedChallengeLevel(country: string, challengeLevel: number): number {
   let level = country === "Thailand" ? Math.floor(challengeLevel / 100) : challengeLevel;
@@ -41,13 +52,29 @@ export function displayedChallengeLevel(country: string, challengeLevel: number)
 
 export function GameShell({ bundle, lang, params, Game }: Props) {
   const sequencer = useMemo(() => new AudioSequencer(), []);
-  useEffect(() => () => sequencer.stop(), [sequencer]);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(
+    () => () => {
+      sequencer.stop();
+      timers.current.forEach(clearTimeout);
+    },
+    [sequencer],
+  );
+  const [celebration, setCelebration] = useState<"none" | "coming" | "showing">("none");
+  const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
+  usePressFeedback(stageElement);
   const [busyCount, setBusyCount] = useState(0);
   const [points, setPoints] = useState(params.points);
   const [trackerCount, setTrackerCount] = useState(params.trackerCount);
   const [roundNumber, setRoundNumber] = useState(0);
   const [roundWon, setRoundWon] = useState(false);
   const [instructionsPlaying, setInstructionsPlaying] = useState(false);
+  const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
+  const [endSlot, setEndSlot] = useState<HTMLElement | null>(null);
+  const [advanceSlot, setAdvanceSlot] = useState<HTMLElement | null>(null);
+  const rtl = lang.scriptDirection === "RTL";
+  const mirror = rtl ? "at-mirror" : undefined;
+  const scored = !UNSCORED_GAMES.includes(params.country);
   const lastWords = useRef<string[]>([]);
   const progress = useRef({ points: params.points, trackerCount: params.trackerCount });
 
@@ -62,15 +89,24 @@ export function GameShell({ bundle, lang, params, Game }: Props) {
   }, [params]);
 
   const api: GameApi = useMemo(() => {
-    const sequence = async (steps: () => Promise<void>) => {
+    /** Plays the steps in turn while the game's buttons are locked. */
+    const locked = async (...steps: (() => Promise<void>)[]) => {
       setBusyCount((n) => n + 1);
       try {
-        await steps();
+        await sequencer.sequence(steps);
       } finally {
         setBusyCount((n) => n - 1);
       }
     };
-    const play = (url: string | undefined) => sequence(() => sequencer.play(url));
+    const clip = (url: string | undefined) => () => sequencer.play(url, CLIP_PAUSE_MS);
+    const correct = () => sequencer.play(correctMp3, CORRECT_SOUND_PAUSE_MS);
+    const fanfare = () => sequencer.play(correctFinalMp3);
+    const play = (url: string | undefined) => locked(clip(url));
+    const exit = () => {
+      sequencer.stop();
+      timers.current.forEach(clearTimeout);
+      postToHost({ type: "exit" });
+    };
     const tileAudioName = (tile: Tile) => (lang.differentiatesTileTypes ? tile.audioForThisTileType : tile.audioName);
     const lists = stageLists(lang, params.stage);
 
@@ -98,15 +134,16 @@ export function GameShell({ bundle, lang, params, Game }: Props) {
       },
       playSyllable: (syllable) => play(bundle.audioUrl(syllable.audioName)),
       playAudio: (name) => play(bundle.audioUrl(name)),
-      playCorrect: () => play(correctMp3),
-      playIncorrect: () => play(incorrectMp3),
-      playCorrectFinal: () => play(correctFinalMp3),
+      playCorrect: () => locked(correct),
+      playIncorrect: () => sequencer.play(incorrectMp3),
+      playCorrectFinal: fanfare,
       playCorrectSoundThenWord: (word, playFinalSound = false) =>
-        sequence(async () => {
-          await sequencer.play(correctMp3);
-          await sequencer.play(bundle.audioUrl(word.wordInLWC));
-          if (playFinalSound) await sequencer.play(correctFinalMp3);
-        }),
+        sequencer.sequence([
+          () => locked(correct, clip(bundle.audioUrl(word.wordInLWC))),
+          async () => {
+            if (playFinalSound) void fanfare();
+          },
+        ]),
       busy: false,
       updatePointsAndTrackers: (pointsIncrease) => {
         const p = progress.current;
@@ -115,7 +152,20 @@ export function GameShell({ bundle, lang, params, Game }: Props) {
         setPoints(p.points);
         setTrackerCount(p.trackerCount);
         postToHost({ type: "progress", points: p.points, trackerCount: p.trackerCount, pointsDelta: pointsIncrease });
-        if (pointsIncrease > 0 && p.trackerCount % 12 === 0) postToHost({ type: "trackersComplete", trackerCount: p.trackerCount });
+        if (pointsIncrease <= 0) return;
+        if (p.trackerCount % 12 === 0) postToHost({ type: "trackersComplete", trackerCount: p.trackerCount });
+        const after = afterTrackerFilled(p.trackerCount, lang.after12checkedTrackers);
+        const at = (ms: number, action: () => void) => timers.current.push(setTimeout(action, ms));
+        if (after.kind === "exit") at(after.exitAt, exit);
+        if (after.kind === "celebrate") {
+          setCelebration("coming");
+          at(after.celebrateAt, () => {
+            sequencer.stop();
+            setCelebration("showing");
+            void fanfare();
+          });
+          at(after.nextGameAt, () => postToHost({ type: "nextGame", gameNumber: params.gameNumber }));
+        }
       },
       reportAnswer: (correct) => postToHost({ type: "answer", correct }),
       points: 0,
@@ -128,17 +178,15 @@ export function GameShell({ bundle, lang, params, Game }: Props) {
         setRoundWon(false);
         setRoundNumber((n) => n + 1);
       },
-      exit: () => {
-        sequencer.stop();
-        postToHost({ type: "exit" });
-      },
+      exit,
+      bottomRowSlots: { start: null, end: null, advance: null },
     };
   }, [bundle, lang, params, sequencer, gameColor]);
 
-  const busy = busyCount > 0;
+  const busy = busyCount > 0 || celebration !== "none";
   const value = useMemo(
-    () => ({ ...api, busy, points, trackerCount, roundNumber, roundWon }),
-    [api, busy, points, trackerCount, roundNumber, roundWon],
+    () => ({ ...api, busy, points, trackerCount, roundNumber, roundWon, bottomRowSlots: { start: startSlot, end: endSlot, advance: advanceSlot } }),
+    [api, busy, points, trackerCount, roundNumber, roundWon, startSlot, endSlot, advanceSlot],
   );
 
   const toggleInstructions = async () => {
@@ -156,52 +204,85 @@ export function GameShell({ bundle, lang, params, Game }: Props) {
     if (roundWon && !busy) api.nextRound();
   }, [roundWon, busy, api]);
 
+  const landscape = useLandscape(params.country);
+
   return (
     <GameContext.Provider value={value}>
-      <div className="at-top-row">
-        <div className="at-box" style={{ background: gameColor }} data-testid="game-number">
-          {params.gameNumber}
-        </div>
-        <div className="at-box at-level" data-testid="challenge-level">
-          {displayedChallengeLevel(params.country, params.challengeLevel)}
-        </div>
-        <div className="at-trackers" data-testid="trackers">
-          {Array.from({ length: 12 }, (_, t) => (
-            <img key={t} src={t < trackerCount ? completeImg : incompleteImg} alt="" data-complete={t < trackerCount} />
-          ))}
-        </div>
-        <div className="at-box at-points" style={{ background: gameColor }} data-testid="points">
-          {points}
-        </div>
-      </div>
-      <main className="at-game">
-        {Game ? (
-          <Game />
-        ) : (
-          <div className="at-message" data-testid="not-available">
-            {params.country}: this game is not available in the web player yet.
+      <div className={`at-stage${landscape ? " at-landscape" : ""}`} ref={setStageElement}>
+        <StageProvider bundle={bundle} rtl={rtl} landscape={landscape}>
+          <main>
+            {Game ? (
+              <Game />
+            ) : (
+              <div className="at-message" data-testid="not-available">
+                {params.country}: this game is not available in the web player yet.
+              </div>
+            )}
+          </main>
+          {scored && <TopRow gameNumber={params.gameNumber} level={displayedChallengeLevel(params.country, params.challengeLevel)} trackerCount={trackerCount} points={points} color={gameColor} />}
+          <div className="at-bottom-row">
+            <span className="at-slot" ref={setStartSlot} />
+            <div className="at-cell">
+              <button className="at-icon" onClick={() => api.exit()} aria-label="Games menu" data-testid="home">
+                <img src={homeImg} alt="" />
+              </button>
+            </div>
+            <div className="at-cell">
+              {hasInstructions && Game && (
+                <button className="at-icon" onClick={toggleInstructions} disabled={busy && !instructionsPlaying} aria-label="Instructions" data-testid="instructions">
+                  <img src={instructionsImg} alt="" className={mirror} />
+                </button>
+              )}
+            </div>
+            <span className="at-slot" ref={setEndSlot} />
+            {scored && (
+              <div className="at-cell">
+                <span className="at-slot" ref={setAdvanceSlot} />
+                {Game && (
+                  <button className="at-icon at-advance" onClick={advance} disabled={!roundWon || busy} aria-label="Next" data-testid="advance" data-won={roundWon}>
+                    <img src={arrowBlue ? forwardImg : forwardInactiveImg} alt="" className={mirror} />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-        )}
-      </main>
-      <div className="at-bottom-row">
-        <button className="at-icon" onClick={() => api.exit()} aria-label="Games menu" data-testid="home">
-          <img src={homeImg} alt="" />
-        </button>
-        {hasInstructions && Game ? (
-          <button className="at-icon" onClick={toggleInstructions} disabled={busy && !instructionsPlaying} aria-label="Instructions" data-testid="instructions">
-            <img src={instructionsImg} alt="" />
-          </button>
-        ) : (
-          <span className="at-icon" />
-        )}
-        {Game ? (
-          <button className="at-icon" onClick={advance} disabled={!roundWon || busy} aria-label="Next" data-testid="advance" data-won={roundWon}>
-            <img src={arrowBlue ? forwardImg : forwardInactiveImg} alt="" />
-          </button>
-        ) : (
-          <span className="at-icon" />
-        )}
+          {celebration === "showing" && <Celebration onHome={api.exit} />}
+        </StageProvider>
       </div>
     </GameContext.Provider>
   );
+}
+
+/** The game number, the level, the twelve trackers and the points: seventeen equal columns, of which the first and the last box take two. */
+function TopRow(props: { gameNumber: number; level: number; trackerCount: number; points: number; color: string }) {
+  const { box, dp, landscape } = useStage();
+  const unit = 0.98 / 17;
+  const bottom = landscape ? 0.11 : 0.06;
+  const cell = (from: number, to: number) => box(0.01 + from * unit, 0.01, 0.01 + to * unit, bottom);
+  return (
+    <>
+      <TextBox box={cell(0, 2)} text={String(props.gameNumber)} bold pad={0} style={{ background: props.color, color: "#fff" }} data-testid="game-number" />
+      <TextBox box={cell(2, 3)} text={String(props.level)} bold pad={0} style={{ background: "#FFD700", color: "#000" }} data-testid="challenge-level" />
+      <div data-testid="trackers">
+        {Array.from({ length: 12 }, (_, t) => {
+          const complete = t < props.trackerCount;
+          return <img key={t} className="at-tracker" style={{ ...cell(3 + t, 4 + t), padding: dp(2) }} src={complete ? completeImg : incompleteImg} alt="" data-complete={complete} />;
+        })}
+      </div>
+      <TextBox box={cell(15, 17)} text={String(props.points)} bold pad={0} style={{ background: props.color, color: "#fff" }} data-testid="points" />
+    </>
+  );
+}
+
+/** Japan turns the phone on its side; the player uses that layout where the window is wider than it is high. */
+function useLandscape(country: string): boolean {
+  const query = "(min-aspect-ratio: 1/1)";
+  const [wide, setWide] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const list = matchMedia(query);
+    const onChange = () => setWide(list.matches);
+    list.addEventListener("change", onChange);
+    return () => list.removeEventListener("change", onChange);
+  }, []);
+  return wide && country === "Japan";
 }

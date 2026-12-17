@@ -1,6 +1,24 @@
 export type Table = string[][];
 
-export const IMPLEMENTED_COUNTRIES = ["Peru", "Mexico", "Thailand", "Brazil", "Colombia", "China"];
+export const IMPLEMENTED_COUNTRIES = [
+  "Brazil",
+  "Chile",
+  "China",
+  "Colombia",
+  "Ecuador",
+  "Georgia",
+  "Iraq",
+  "Italy",
+  "Japan",
+  "Malaysia",
+  "Mexico",
+  "Myanmar",
+  "Peru",
+  "Romania",
+  "Sudan",
+  "Thailand",
+  "UnitedStates",
+];
 const ALWAYS_IN_PROCESS = ["Romania", "Sudan", "Malaysia", "Iraq"];
 export const TRACKERS_FOR_MASTERY = 12;
 export const DOORS_PER_PAGE = 33;
@@ -53,6 +71,15 @@ export function doorStyle(country: string, trackerCount: number): DoorStyle {
   if (trackerCount >= TRACKERS_FOR_MASTERY) return "mastery";
   if (trackerCount > 0) return "inProcess";
   return "notStarted";
+}
+
+/**
+ * The door that the app opens after twelve trackers: the next one, going around, that has fewer
+ * than twelve. The games without trackers never have twelve. Undefined when every door has them.
+ */
+export function nextUnfinishedDoor(doors: Door[], current: number, trackersOf: (door: Door) => number): Door | undefined {
+  const at = doors.findIndex((d) => d.number === current);
+  return [...doors.slice(at + 1), ...doors.slice(0, at + 1)].find((d) => trackersOf(d) < TRACKERS_FOR_MASTERY);
 }
 
 export function pageCount(doorTotal: number): number {

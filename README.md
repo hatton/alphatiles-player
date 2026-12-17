@@ -14,15 +14,62 @@ profiles and the saved points.
 
 ## Status
 
-This is a prototype, built in one session by AI agents porting from the Java source. It was built
-without running the Android app beside it, so differences in look, timing and details are to be
-expected.
+This is a prototype, built by AI agents porting from the Java source. The port was then compared
+with the Android app running in an emulator, as described below, so far as that went.
 
-- Six of the 17 games are ported: Thailand, Brazil, Colombia, Peru, Mexico and China, at every
-  challenge level that the two sample languages use, in tile mode and syllable mode.
-- The other 11 games show as dimmed doors in the demo.
-- Not ported: the celebration after 12 trackers, right-to-left mirroring, analytics, and the
-  About, Share and Resources screens.
+- All 17 games are ported, at every challenge level that the two sample languages use, in tile
+  mode and syllable mode.
+- After every twelfth tracker the player does what the language's "After 12 checked trackers"
+  setting says. With the setting that both sample languages use, it shows the celebration, and the
+  demo then opens the next game that does not have twelve trackers yet.
+- What is missing is listed under "Still to do" below.
+
+### What was compared with the Android app
+
+- How the games look when they open: at least one door of each of the 17 games, 54 of the 206 doors
+  of the two languages, on one screen size (1080 x 1920).
+- How the games behave: Brazil, Chile, China, Colombia, Ecuador, Georgia, Italy, Mexico, Myanmar,
+  Peru, Thailand and UnitedStates were each played in the app to the end of at least one round.
+- The celebration: a recording of the app gave its look, its timing and what follows it.
+
+### Intended differences from the Android app
+
+- Buttons react to the pointer. They lift under a mouse, sink when pressed, and show an outline
+  when the keyboard reaches them. In the Android app, the tiles and pictures of a game do not react
+  to a press. When nothing is pressed the two look the same.
+- Japan is laid out for a phone on its side, as in the app, only where the player's window is wider
+  than it is high. In an upright window it has a layout of its own, because a web page cannot turn
+  the phone.
+- Two sounds never overlap. In a few places the app starts a sound before the last one has ended.
+- Some faults of the app are left out, such as the empty last page that Malaysia and Sudan show
+  when the list fills its pages exactly.
+
+### Still to do
+
+In the player:
+
+- Right-to-left layouts are not implemented yet. The shared layout code has a start toward mirroring
+  (`rtl` in `Stage.tsx`), but no game has been tried in a language that is written from right to left.
+- Romania starts at the first letter each time. The app remembers where the learner was.
+- Japan gives a tile a new color when the learner takes a join apart in the app. In the player the
+  tile keeps its color.
+
+Comparing with the Android app:
+
+- Romania, Sudan and Malaysia have not been played in the app, and Iraq and Japan only in part, so
+  their behavior comes from the Java source.
+- The finished round of China, Colombia, Chile, Myanmar and Japan has not been set beside the app's.
+- The opening screens of the other 152 doors have not been compared. Most are Thailand doors, which
+  share a few layouts.
+- Only one screen size was compared.
+
+Around the player:
+
+- The About, Share and Resources screens of the app.
+- The app's analytics.
+- The settings that concern the app as a whole: "Number of avatars" (the demo always offers 12
+  players) and "Days until expiration".
+- An app for phones that is built around the player. The demo is a web page.
 
 ## What is in the repo
 
@@ -56,10 +103,12 @@ pnpm test                                             # unit tests of both packa
 pnpm exec playwright install chromium                 # once
 pnpm exec playwright test -c packages/player/playwright.config.ts
 node e2e/demo-doors.mjs http://localhost:5190 <outDir> English 3 59 64 69 80 88
+node e2e/demo-celebration.mjs http://localhost:5190 <outDir>
 ```
 
-The last command needs the demo running. It opens the listed doors in the demo and reports
-whether each game started in the player and returned to the menu.
+The last two commands need the demo running. `demo-doors.mjs` opens the listed doors in the demo and
+reports whether each game started in the player and returned to the menu. `demo-celebration.mjs`
+plays a door through its twelfth tracker and checks the celebration and the door that opens next.
 
 ## Deploying the demo
 
@@ -141,7 +190,7 @@ Load `alphatiles-player.htm` in an iframe. URL parameters:
 | `stage` | The StagesIncluded column; `-` means 1 (default `1`) |
 | `gameNumber` | 1-based row of the game in `aa_games.txt` (default `1`) |
 | `color` | The Color column: an index into the colors table (default `0`) |
-| `points` | The player's points so far (default `0`) |
+| `points` | The points this player has earned in this game so far (default `0`); the top row shows them |
 | `trackerCount` | The trackers this player has filled in this game so far (default `0`) |
 
 The player posts messages to `window.parent`. Each is
@@ -154,6 +203,7 @@ The player posts messages to `window.parent`. Each is
 | `answer` | `correct: boolean` | The player gave an answer that a game scores |
 | `progress` | `points`, `trackerCount`, `pointsDelta` | Points or trackers changed |
 | `trackersComplete` | `trackerCount` | The player filled the 12th tracker |
+| `nextGame` | `gameNumber` | The celebration is over, and the host should open the next game. `gameNumber` is the game that was just played. |
 | `exit` | | The player pressed the button that returns to the games menu |
 | `error` | `message` | The bundle or the game could not load |
 

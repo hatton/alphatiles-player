@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useGame } from "../../shell/GameContext";
+import { ImageBox, TextBox, useStage } from "../../shell/Stage";
 import { makePeruRound } from "./peruChoices";
-import "./peru.css";
 
 /** Peru: the player sees a picture and picks its correct spelling among four. */
 export default function Peru() {
@@ -11,6 +11,7 @@ export default function Peru() {
 
 function PeruRound() {
   const game = useGame();
+  const stage = useStage();
   const [round] = useState(() => {
     let word = game.chooseWord();
     let tiles = game.parseWordIntoTiles(word);
@@ -37,26 +38,27 @@ function PeruRound() {
   };
 
   return (
-    <div className="peru">
-      <button className="peru-image" disabled={game.busy || won} onClick={() => game.playWord(round.word)} data-testid="word-image">
-        <img src={game.wordImageUrl(round.word)} alt={round.word.wordInLWC} />
-      </button>
-      {round.choices.map((text, i) => {
-        const grayed = won && i !== chosen;
-        return (
-          <button
-            key={i}
-            className="peru-choice"
-            style={grayed ? { background: "#A9A9A9", color: "#000" } : { background: game.colors[i] }}
-            disabled={game.busy || won}
-            onClick={() => choose(i)}
-            data-testid="choice"
-            data-correct={i === round.correctIndex}
-          >
-            {text}
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <ImageBox
+        box={stage.square(0.01, 0.07, 0.99, 0.46)}
+        src={game.wordImageUrl(round.word)}
+        alt={round.word.wordInLWC}
+        disabled={game.busy}
+        onClick={() => game.playWord(round.word)}
+        data-testid="word-image"
+      />
+      {round.choices.map((text, i) => (
+        <TextBox
+          key={i}
+          box={stage.box(0.01, 0.48 + i * 0.11, 0.99, 0.58 + i * 0.11)}
+          text={text}
+          style={won && i !== chosen ? { background: "#A9A9A9", color: "#000" } : { background: game.colors[i], color: "#fff" }}
+          disabled={game.busy || won}
+          onClick={() => choose(i)}
+          data-testid="choice"
+          data-correct={i === round.correctIndex}
+        />
+      ))}
+    </>
   );
 }

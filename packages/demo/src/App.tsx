@@ -7,6 +7,7 @@ import {
   doorStyle,
   doorsOnPage,
   isLightColor,
+  nextUnfinishedDoor,
   pageCount,
   type Door,
 } from "./lib/doors";
@@ -17,7 +18,8 @@ import {
   defaultPlayerName,
   getActivePlayer,
   getPlayerName,
-  getPoints,
+  getDoorPoints,
+  getTotalPoints,
   getTrackerCount,
   saveProgress,
   setActivePlayer,
@@ -179,6 +181,10 @@ export function App() {
               setVersion((v) => v + 1);
               navigate({ screen: "doors", packId: ready.id, page: pageOfDoor(door.number) });
             }}
+            onNextGame={() => {
+              const next = nextUnfinishedDoor(ready.doors, door.number, (d) => getTrackerCount(localStorage, ready.id, player, d.number));
+              navigate(next ? { screen: "game", packId: ready.id, door: next.number } : { screen: "doors", packId: ready.id, page: pageOfDoor(door.number) }, true);
+            }}
           />
         )}
         {ready && player && route.screen === "game" && !door && (
@@ -318,7 +324,7 @@ function DoorsScreen(props: {
   const page = Math.min(props.page, pages - 1);
   const setPage = (p: number) => navigate({ screen: "doors", packId: pack.id, page: p });
   const name = getPlayerName(localStorage, pack.id, player, defaultPlayerName(pack.names, pack.nameWord, player));
-  const points = getPoints(localStorage, pack.id, player);
+  const points = getTotalPoints(localStorage, pack.id, player);
   const visible = useMemo(() => doorsOnPage(pack.doors, page), [pack.doors, page]);
 
   return (
@@ -365,12 +371,12 @@ function DoorsScreen(props: {
   );
 }
 
-function GameScreen(props: { pack: LoadedPack; player: number; door: Door; onExit: () => void }) {
+function GameScreen(props: { pack: LoadedPack; player: number; door: Door; onExit: () => void; onNextGame: () => void }) {
   const { pack, player, door } = props;
   const [error, setError] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const initial = useRef({
-    points: getPoints(localStorage, pack.id, player),
+    points: getDoorPoints(localStorage, pack.id, player, door.number),
     trackers: getTrackerCount(localStorage, pack.id, player, door.number),
   });
   const src = useMemo(
@@ -391,6 +397,8 @@ function GameScreen(props: { pack: LoadedPack; player: number; door: Door; onExi
       if (!msg) return;
       if (msg.type === "progress") {
         saveProgress(localStorage, pack.id, player, door.number, msg);
+      } else if (msg.type === "nextGame") {
+        props.onNextGame();
       } else if (msg.type === "exit") {
         props.onExit();
       } else if (msg.type === "error") {
@@ -407,7 +415,7 @@ function GameScreen(props: { pack: LoadedPack; player: number; door: Door; onExi
         <button className="button secondary" onClick={props.onExit}>Games</button>
         <HomeLink />
       </nav>
-      <div className="phone">
+      <div className={`phone${door.country === "Japan" ? " on-its-side" : ""}`}>
         <iframe ref={frame} title={`${door.country} game`} src={src} allow="autoplay" />
         {error && (
           <div className="game-error" role="alert">

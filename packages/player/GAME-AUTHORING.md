@@ -1,12 +1,13 @@
 # Adding a game to the Alpha Tiles player
 
-Port `D:\AlphaTiles\app\src\main\java\org\alphatilesapps\alphatiles\<Country>.java` (layout in
-`res/layout/<country>.xml`). Copy the pattern of `src/games/Peru/`.
+Port `<Country>.java` from `app/src/main/java/org/alphatilesapps/alphatiles/` of the AlphaTiles repo
+(layout in `app/src/main/res/layout/<country>.xml`). Copy the pattern of `src/games/Peru/`.
 
 **Files.** Create only `src/games/<Country>/` (Country exactly as in aa_games.txt): `index.tsx`
-default-exports the game component; put choice logic in a pure `<name>.ts` with a `<name>.test.ts`;
-styles in a `.css` imported by index.tsx, with class names prefixed by the country in lower case.
-The registry finds the folder itself. Edit no shared file; ask the core author if the API lacks something.
+default-exports the game component; put choice logic in a pure `<name>.ts` with a `<name>.test.ts`.
+The registry finds the folder itself. Most games need no stylesheet, because `useStage` places and
+sizes everything. A game that does has a `.css` imported by index.tsx, with class names prefixed by
+the country in lower case (see Chile). Keep changes to shared files small.
 
 **Rounds.** The shell owns the top row (game number, level, 12 trackers, points) and the bottom row
 (home, instructions, advance arrow). Render one round in a child keyed by `roundNumber`, and build
@@ -36,25 +37,42 @@ When the round is won call `winRound()` (arrow turns blue; pressing it remounts 
   `playWord(word)`, `playTile(tile)` (picks the audio of the tile's type), `playSyllable(s)`,
   `playAudio(name)`, `playCorrect()`, `playIncorrect()`, `playCorrectFinal()`,
   `playCorrectSoundThenWord(word, playFinalSound?)` (= playCorrectSoundThenActiveWordClip).
-  `busy` is true while any plays: disable your buttons with `disabled={game.busy}`, as Java's
-  setAllGameButtonsUnclickable does.
+  `busy` is true while a word, tile, syllable or correct sound plays: disable your buttons with
+  `disabled={game.busy}`, as Java's setAllGameButtonsUnclickable does. The incorrect sound and the
+  final fanfare do not set it, because the app accepts presses while they play.
 - Scoring: `reportAnswer(correct)` for every scored answer (posts `answer`);
   `updatePointsAndTrackers(points)` when Java calls it (posts `progress`; a positive value also
   fills a tracker). `points`, `trackerCount` are current values. `exit()` posts `exit`.
 
-**Layout.** Your component fills `.at-game`, a CSS size container: size things in `cqw`/`cqh`.
-It must look right in a 400x700 iframe. Use `font-family: var(--at-font)` for text in the language
-(the pack's font). Add `data-testid` attributes to what a test clicks.
+**Layout.** `src/shell/Stage.tsx` places things as the app's XML layouts do. `useStage()` gives:
+- `box(start, top, end, bottom, margins?)`: the area between four guidelines, as fractions of the
+  width and height, with margins in dp. Copy the numbers from the XML file.
+- `square(start, top, end, bottom, bias?)`: the largest square in that area, for a view with
+  `layout_constraintDimensionRatio`.
+- `dp(n)`: the pixels of a length in dp or sp. `start` and `end` change sides when `rtl` is true.
 
-**Run.** Bundles are in `D:\alphatiles-player\bundles\` (`pnpm setup-packs` from the root makes them).
-- `pnpm -C D:/alphatiles-player/packages/player dev`, then open
+`TextBox` is a TextView with auto-sized text (`min`, `max`, `size` and `pad` as in the XML, in sp and
+dp), and is a button when it has an `onClick`. `ImageBox` is an ImageView that can be pressed. The
+top and bottom row of the shell lie on the same stage, so leave their rows free. The game must look
+right in a 400x700 iframe. Add `data-testid` attributes to what a test clicks.
+
+**Buttons.** `player.css` gives every enabled `<button>` its hover, press and focus styles. So set
+`disabled` whenever a press would do nothing (a finished round, a blank cell), and use `transform`
+freely: the styles change only `scale` and `filter`.
+
+`BottomRow` from `src/shell/BottomRow.tsx` puts a game's own buttons in the bottom row, and
+`PageArrows` there pages through a list. A game that teaches without scoring is listed in
+`UNSCORED_GAMES` in `src/shell/GameShell.tsx`; it gets no top row and no advance arrow.
+
+**Run.** Run these from the repo's root. Bundles are in `bundles/` (`pnpm setup-packs` makes them).
+- `pnpm -C packages/player dev`, then open
   `http://localhost:5180/?bundle=/bundles/engEnglish4.alphatiles&country=<Country>&challengeLevel=1&gameNumber=<Door>&color=<Color>`
   (Door and Color from the game's row in `language-assets/<id>/res/raw/aa_games.txt`; also try tpxTeocuitlapa).
-- Unit tests: `pnpm -C D:/alphatiles-player/packages/player exec vitest run src/games/<Country>`.
+- Unit tests: `pnpm -C packages/player exec vitest run src/games/<Country>`.
   Load real data with `loadLanguage("engEnglish4")` from `src/test/languageAssets.ts`;
   `sequence(...)` there makes a fixed random source. Test behavior, not text or styling.
-- Browser: add `e2e/<country>.spec.ts` (see `e2e/player.spec.ts`) and run from the root:
-  `pnpm -C D:/alphatiles-player exec playwright test -c packages/player/playwright.config.ts e2e/<country> --output "$TEMP/alphatiles-runs/<country>-1"`.
-  It starts its own dev server on port `AT_PORT` (default 5180); other agents run at the same
-  time, so set `AT_PORT` (and `vite --port`) to the port your brief gives you.
-- `pnpm -C D:/alphatiles-player/packages/player exec tsc --noEmit` must stay clean.
+- Browser: add `e2e/<country>.spec.ts` (see `e2e/unitedStates.spec.ts`; `e2e/helpers.ts` has the shared steps) and run:
+  `pnpm exec playwright test -c packages/player/playwright.config.ts e2e/<country> --output "$TEMP/alphatiles-runs/<country>-1"`.
+  It starts its own dev server on port `AT_PORT` (default 5180). Vite allows one dev server for each
+  checkout, so stop the one from `pnpm dev` first.
+- `pnpm -C packages/player exec tsc --noEmit` must stay clean.

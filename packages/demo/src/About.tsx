@@ -78,7 +78,7 @@ export function AboutScreen(props: { home: ReactNode }) {
 
       <h2>Where the game code is</h2>
       <p>
-        For this prototype, each of the six games was rewritten once in TypeScript, with the
+        For this prototype, each of the 17 games was rewritten once in TypeScript, with the
         Android app's Java file for that game as the specification of what the game does. That TypeScript is part of the player. It
         reaches a phone or a computer as part of the player's web page, in the same way that the
         Java reaches a phone as part of the Android app. The converter in the diagram handles only
@@ -161,22 +161,54 @@ export function AboutScreen(props: { home: ReactNode }) {
       <h2>What this prototype covers</h2>
       <ul className="about-list">
         <li>
-          Six of the 17 games: Thailand, Brazil, Colombia, Peru, Mexico and China, at every level
-          that the two sample languages use. Thailand alone is more than half of the doors.
+          All 17 games, at every level that the two sample languages use. Thailand alone is more
+          than half of the doors.
         </li>
         <li>Two sample languages from the public Alpha Tiles language assets: English and Meꞌphaa.</li>
         <li>Tile games and syllable games, the points, and the 12 trackers for each door.</li>
-        <li>Dimmed doors are the games that the player does not have yet.</li>
+        <li>The celebration after the twelfth tracker, and the move to the next unfinished game.</li>
+        <li>
+          At least one door of every game was compared with the Android app, running in an emulator
+          on one screen size. Twelve of the games were also played there to the end of a round, and
+          the differences that this showed were fixed.
+        </li>
       </ul>
 
-      <h2>What it does not show yet</h2>
+      <h2>What differs on purpose</h2>
       <ul className="about-list">
         <li>
-          The prototype was built from the Java source alone, without running the Android app
-          beside it, so differences in look, timing and details are to be expected.
+          Buttons react when you point at them or press them, which suits a computer with a mouse.
+          In the Android app, the tiles and pictures of a game stay still.
         </li>
-        <li>The other 11 games, the celebration after 12 trackers, and right-to-left layouts.</li>
-        <li>The About, Share and Resources screens of the Android app.</li>
+        <li>
+          Japan uses the app's sideways layout only where the window is wider than it is high. On an
+          upright phone it has an upright layout.
+        </li>
+      </ul>
+
+      <h2>Still to do</h2>
+      <ul className="about-list">
+        <li>
+          Right-to-left layouts. They are not implemented yet, so a language that is written from
+          right to left will not look right.
+        </li>
+        <li>
+          The rest of the comparison with the Android app. Romania, Sudan and Malaysia have not been
+          played there yet, and Iraq and Japan only in part. The finished round of China, Colombia,
+          Chile, Myanmar and Japan has not been set beside the app's. Of the 206 doors of the two
+          languages, 152 have not been compared; most of those are Thailand doors. Only one screen
+          size was used.
+        </li>
+        <li>Romania should open at the letter where the learner stopped. Here it starts at the first letter.</li>
+        <li>
+          Japan should give a tile a new color when the learner takes a join apart. Here the tile
+          keeps its color.
+        </li>
+        <li>The About, Share and Resources screens of the Android app, and its usage statistics.</li>
+        <li>
+          Two settings of the whole app: the number of avatars (this demo always offers 12 players)
+          and the number of days until the app expires.
+        </li>
         <li>An app for phones built around the player. This demo is a web page.</li>
       </ul>
     </main>

@@ -32,7 +32,8 @@ describe("buildPlayerUrl", () => {
 });
 
 describe("parsePlayerMessage", () => {
-  it("accepts progress, exit and error from the player", () => {
+  it("accepts progress, nextGame, exit and error from the player", () => {
+    expect(parsePlayerMessage({ source: "alphatiles-player", type: "nextGame", gameNumber: 64 })).toEqual({ type: "nextGame" });
     expect(parsePlayerMessage({ source: "alphatiles-player", type: "progress", points: 3, trackerCount: 1 })).toEqual({ type: "progress", points: 3, trackerCount: 1 });
     expect(parsePlayerMessage({ source: "alphatiles-player", type: "exit" })).toEqual({ type: "exit" });
     expect(parsePlayerMessage({ source: "alphatiles-player", type: "error", message: "bad" })).toEqual({ type: "error", message: "bad" });

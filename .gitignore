@@ -6,3 +6,4 @@ bundles
 test-results
 playwright-report
 site
+.wrangler/

@@ -1,0 +1,35 @@
+.chile-scroll {
+  position: absolute;
+  overflow: hidden auto;
+  box-sizing: border-box;
+  scrollbar-width: none;
+}
+
+.chile-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+}
+
+.chile-row {
+  display: flex;
+}
+
+.chile-cell {
+  position: relative;
+  flex: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  overflow: hidden;
+}
+
+/* Inside the key, because the scrolling box cuts off what reaches over its edge. */
+.at-stage button.chile-cell:focus-visible {
+  outline-offset: -4px;
+}
+
+button.chile-cell:enabled,
+button.chile-cell:enabled .at-text {
+  cursor: pointer;
+}

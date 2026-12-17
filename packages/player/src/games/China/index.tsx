@@ -1,14 +1,22 @@
 import { useCallback, useRef, useState } from "react";
 import { parseWordIntoTilesPreliminary, type Word } from "../../model";
 import { useGame } from "../../shell/GameContext";
+import { ImageBox, TextBox, useStage } from "../../shell/Stage";
 import { allSolved, BLANK, chooseWords, isSlideable, makeBoard, movesForChallengeLevel, partitionWordsByTileCount, slide, solvedRows, type Board } from "./chinaLogic";
-import "./china.css";
 
 /** China: a sliding-tile puzzle; the rows of the grid must spell the four pictured words. */
 export default function China() {
   const { roundNumber } = useGame();
   return <ChinaRound key={roundNumber} />;
 }
+
+/** Top and bottom guidelines of the four rows. */
+const ROWS = [
+  [0.1, 0.27],
+  [0.31, 0.48],
+  [0.52, 0.68],
+  [0.72, 0.88],
+];
 
 interface Pools {
   three: Word[];
@@ -17,6 +25,7 @@ interface Pools {
 
 function ChinaRound() {
   const game = useGame();
+  const stage = useStage();
   const { lang } = game;
   const pools = useRef<Pools | undefined>(undefined);
   const [round] = useState(() => {
@@ -55,37 +64,42 @@ function ChinaRound() {
     [round, finished, game, board, lang],
   );
 
-  if (!round) return <div className="china">Not enough three- and four-tile words in this language.</div>;
+  if (!round) return <div className="at-message">Not enough three- and four-tile words in this language.</div>;
 
   const imageFor = (word: Word) => game.imageUrl(word.wordInLWC + "2") ?? game.wordImageUrl(word);
 
   return (
-    <div className="china">
-      <div className="china-board">
-        {board.map((text, i) => {
-          const blank = text === BLANK;
-          const row = Math.floor(i / 4);
-          const green = !blank && solved[row];
-          return (
-            <button
-              key={i}
-              className={`china-tile${blank ? " blank" : ""}${green ? " solved" : ""}`}
-              disabled={blank || finished}
-              data-testid="tile"
-              data-blank={blank}
-              data-slideable={isSlideable(board, i)}
-              onClick={() => onTile(i)}
-            >
-              {text}
-            </button>
-          );
-        })}
-        {round.words.map((word, i) => (
-          <button key={`p${i}`} className="china-picture" style={{ gridRow: i + 1 }} data-testid="picture" disabled={game.busy} onClick={() => game.playWord(word)}>
-            <img src={imageFor(word)} alt={word.wordInLWC} />
-          </button>
-        ))}
-      </div>
-    </div>
+    <>
+      {board.map((text, i) => {
+        const blank = text === BLANK;
+        const [top, bottom] = ROWS[Math.floor(i / 4)];
+        const x = 0.01 + (i % 4) * 0.18;
+        return (
+          <TextBox
+            key={i}
+            box={stage.square(x, top, x + 0.16, bottom)}
+            text={text}
+            size={28}
+            style={{ background: blank ? "#fff" : solved[Math.floor(i / 4)] ? "#4CAF50" : "#000", color: "#fff" }}
+            disabled={finished || game.busy || !isSlideable(board, i)}
+            data-testid="tile"
+            data-blank={blank}
+            data-slideable={isSlideable(board, i)}
+            onClick={() => onTile(i)}
+          />
+        );
+      })}
+      {round.words.map((word, i) => (
+        <ImageBox
+          key={`p${i}`}
+          box={stage.square(0.73, ROWS[i][0], 0.99, ROWS[i][1])}
+          src={imageFor(word)}
+          alt={word.wordInLWC}
+          data-testid="picture"
+          disabled={game.busy}
+          onClick={() => game.playWord(word)}
+        />
+      ))}
+    </>
   );
 }
